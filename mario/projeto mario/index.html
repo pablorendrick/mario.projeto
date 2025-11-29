@@ -1,0 +1,1005 @@
+﻿<!DOCTYPE html>
+<html xml:lang="en" lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <title>Mario game written in HTML.</title>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            font-family: Arial;
+            height: 100%;
+        }
+
+        *:not(a) {
+            user-select: none;
+        }
+
+        img { pointer-events: none; }
+
+        .mario_big, .mario_small {
+            position: absolute;
+            left: 25px;
+            top: 350px;
+            z-index: 1000;
+        }
+
+        .mario_big { width: 25px; }
+        /* -------- TELA FULL -------- */
+        #stage {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            height: 100vh;
+            width: 100vw;
+            background-color: #102e87;
+            background-size: contain;
+            background-repeat: repeat-x;
+            overflow: hidden;
+            animation: bg_ani_1 20s infinite linear, bg_ani_2 2s infinite alternate;
+        }
+
+        .tv, .scanlines {
+            display: none;
+        }
+
+        #stats_pane {
+            position: fixed;
+            left: 1em;
+            top: 1em;
+            padding: 5px;
+            font-size: 18pt;
+            color: white;
+            font-weight: bold;
+            text-shadow: 0.1% 0.1% 0.1% #000;
+            z-index: 1;
+        }
+
+        #stats_pane img { height: 0.8em; }
+        /* -------- CONTROLES NO CANTO INFERIOR ESQUERDO -------- */
+        #controls {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            z-index: 999999;
+            display: flex;
+            gap: 12px;
+        }
+
+        .ctrl-btn {
+            background: rgba(0,0,0,0.55);
+            border: 2px solid white;
+            color: white;
+            font-size: 24px;
+            padding: 12px 16px;
+            border-radius: 12px;
+            backdrop-filter: blur(5px);
+        }
+
+        .ctrl-btn.active {
+            background: rgba(255,215,0,0.7);
+            border-color: #ffd700;
+        }
+
+        .sprite { display: none; }
+
+        @keyframes bg_ani_1 {
+            from { background-position-x: 0; }
+            to { background-position-x: -400px; }
+        }
+
+        @keyframes bg_ani_2 {
+            from { background-position-y: 0; }
+            to { background-position-y: 5px; }
+        }
+
+        .points {
+            position: absolute;
+            color: yellow;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px #000;
+            z-index: 99999;
+        }
+        /* overlays */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width:100%;
+            height:100%;
+            display:flex;
+            justify-content:center;
+            align-items:center;
+            z-index:999999;
+            color:rgb(9, 9, 9);
+            font-family: Arial, sans-serif;
+            text-align:center;
+        }
+
+        .overlay .box {
+            background: rgba(0,0,0,0.85);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+            max-width: 90%;
+        }
+
+        .overlay button {
+            margin-top: 16px;
+            padding: 10px 18px;
+            font-size: 16px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="stats_pane">
+        <img id="stats_pane_coin" />x<span id="coin_counter">0</span>
+        &nbsp;&nbsp;&nbsp; TIME: <span id="time_counter">500</span>
+    </div>
+
+    <div id="stage">
+        <img id="sprite" class="mario_small" />
+
+        <input type="hidden" id="clouds" class="sprite" value="clouds.gif" />
+        <input type="hidden" id="running_left" class="sprite" value="running_left.gif" />
+        <input type="hidden" id="running_right" class="sprite" value="running_right.gif" />
+        <input type="hidden" id="jumping_left" class="sprite" value="running_left.gif" />
+        <input type="hidden" id="jumping_right" class="sprite" value="running_right.gif" />
+        <input type="hidden" id="standing_left" class="sprite" value="standing_left.gif" />
+        <input type="hidden" id="standing_right" class="sprite" value="standing_right.gif" />
+        <input type="hidden" id="ground_brick" class="sprite" value="ground_brick.png" />
+        <input type="hidden" id="ground_pipe" class="sprite" value="ground_pipe.gif" />
+        <input type="hidden" id="question_block" class="sprite" value="question_block.gif" />
+        <input type="hidden" id="block_brick" class="sprite" value="block_brick.gif" />
+        <input type="hidden" id="moving_block" class="sprite" value="moving_block.png" />
+        <input type="hidden" id="mushroom_head" class="sprite" value="mushroom_head.gif" />
+        <input type="hidden" id="coin" class="sprite" value="coin.gif" />
+        <input type="hidden" id="small_brick" class="sprite" value="small_brick.png" />
+        <input type="hidden" id="bush" class="sprite" value="bush.png" />
+    </div>
+    <!-- Áudios -->
+    <audio id="audio_jump"><source src="jump.wav" type="audio/wav"></audio>
+    <audio id="audio_mushroom"><source src="mushroom.wav" type="audio/wav"></audio>
+    <audio id="audio_powerup"><source src="powerup.wav" type="audio/wav"></audio>
+    <audio id="audio_bump"><source src="bump.wav" type="audio/wav"></audio>
+    <audio id="audio_died"><source src="died.wav" type="audio/wav"></audio>
+    <audio id="audio_coin"><source src="coin.wav" type="audio/wav"></audio>
+    <audio id="audio_coin2"><source src="coin.wav" type="audio/wav"></audio>
+    <audio id="audio_coin3"><source src="coin.wav" type="audio/wav"></audio>
+    <audio id="audio_coin4"><source src="coin.wav" type="audio/wav"></audio>
+    <audio id="audio_pipe"><source src="pipe.wav" type="audio/wav"></audio>
+    <audio id="audio_overworld"><source src="overworld.mp3" type="audio/mp3"></audio>
+    <!-- BOTÕES DE CONTROLE -->
+    <div id="controls">
+        <button class="ctrl-btn" id="btn-left">⟵</button>
+        <button class="ctrl-btn" id="btn-right">⟶</button>
+        <button class="ctrl-btn" id="btn-jump">⤒</button>
+    </div>
+
+<script>
+/*  ---------- CONFIGURAÇÕES / VARIÁVEIS GLOBAIS ---------- */
+const GAME_SPEED = 1.0;
+const RUN_SPEED = 3.5;
+const TERMINAL_V = 10.0;
+const WORLD_SIZE = 2400;
+const KEY_UP = 38;
+const KEY_SPACE = 32;
+const KEY_LEFT = 37;
+const KEY_RIGHT = 39;
+const KEY_DOWN = 40;
+const KEY_A = 65;
+const KEY_D = 68;
+const KEY_W = 87;
+const KEY_S = 83;
+const OBJ_ABOVE = 1;
+const OBJ_BELOW = 2;
+const OBJ_LEFT = 3;
+const OBJ_RIGHT = 4;
+const GROUNDED_TIMER = 500;
+const MOTION_LEFT = 0;
+const MOTION_RIGHT = 1;
+
+var GRAPHICS = {};
+var AUDIO = {};
+
+var update_interval = null;
+var posX = 200, posY = 200;
+var current_speed = 3.0;
+var jump_height = 20.0;
+var vertialV = 1.0;
+var bOnSurface = true;
+var bCanJump = true;
+var bAttemptingToWarp = false;
+var stage, mario, coin_counter, stats_pane_coin, debug;
+var keysDown = [];
+var collidables = [];
+var elevators = [];
+var coins = [];
+var hitables = [];
+var coinboxes = [];
+var mushroomboxes = [];
+var warppipes = [];
+var mushrooms = []; // agora será array de objetos {el, dir, speed, v, onGround}
+var theta = 0;
+var hoizontal_motion_direction = MOTION_RIGHT;
+var collideCount = 0;
+
+/* ---------- TIMER ---------- */
+var timeLeft = 500;
+var timerInterval = null;
+
+function startTimer() {
+    // atualiza display inicialmente
+    let counter = document.getElementById('time_counter');
+    if (counter) counter.innerText = timeLeft;
+
+    // limpa se já existia
+    if (timerInterval) clearInterval(timerInterval);
+
+    timerInterval = setInterval(function() {
+        timeLeft--;
+        let counter = document.getElementById('time_counter');
+        if (counter) counter.innerText = timeLeft;
+        if (timeLeft <= 0) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            // tempo esgotado -> game over
+            showGameOver("Tempo esgotado! Pressione Enter para reiniciar.");
+        }
+    }, 1000);
+}
+
+/* ---------- UPDATE PRINCIPAL ---------- */
+function update() {
+    //gravity para Mario
+    if (!bOnSurface) {
+        posY += vertialV/2.0;
+    }
+    vertialV = vertialV + 1.0;
+    if (vertialV > TERMINAL_V) vertialV = TERMINAL_V;
+
+    if (bOnSurface && keysDown.length === 0) {
+        vertialV = 0.0;
+        setSprite(mario, hoizontal_motion_direction === MOTION_RIGHT ? GRAPHICS.standing_right : GRAPHICS.standing_left);
+    }
+
+    bAttemptingToWarp = !(keysDown.indexOf(KEY_DOWN) < 0 && keysDown.indexOf(KEY_S) < 0);
+
+    //falling to death
+    if (!bAttemptingToWarp && mario.offsetTop > stage.offsetHeight) {
+        // mostre Game Over com instrução para Enter reiniciar
+        showGameOver("Você caiu! Pressione Enter para reiniciar.");
+        return true;
+    }
+
+    //move character based on keys
+    for (key in keysDown){
+        switch (keysDown[key]){
+            case KEY_RIGHT:
+            case KEY_D:
+                posX += current_speed;
+                if (stage.scrollLeft < WORLD_SIZE)
+                    stage.scrollLeft = mario.offsetLeft - stage.offsetWidth / 2 + mario.offsetWidth / 2;
+                if (bOnSurface)
+                    setSprite(mario, GRAPHICS.running_right);
+                hoizontal_motion_direction = MOTION_RIGHT;
+                break;
+            case KEY_UP:
+            case KEY_SPACE:
+            case KEY_W:
+                if (bOnSurface && bCanJump){
+                    bCanJump = false;
+                    if (AUDIO.jump) try{AUDIO.jump();}catch(e){}
+                    setTimeout(function(){bCanJump=true;},GROUNDED_TIMER);
+                    vertialV = -jump_height;
+                    posY -= jump_height;
+                    bOnSurface = false;
+                    setSprite(mario, hoizontal_motion_direction===MOTION_RIGHT ? GRAPHICS.jumping_right : GRAPHICS.jumping_left);
+                }
+                break;
+            case KEY_LEFT:
+            case KEY_A:
+                if (bOnSurface)
+                    setSprite(mario, GRAPHICS.running_left);
+                posX -= current_speed;
+                stage.scrollLeft = mario.offsetLeft - stage.offsetWidth / 2 + mario.offsetWidth/2;
+                hoizontal_motion_direction = MOTION_LEFT;
+                break;
+            case KEY_DOWN:
+            case KEY_S:
+                if (bOnSurface)
+                    bAttemptingToWarp = true;
+                break;
+            default:
+        }
+    }
+
+    //update elevators (example)
+    theta++;
+    for (e in elevators) {
+        let _ePos =95 + 450 * Math.sin(theta / 250);
+        if (elevators[e]) elevators[e].style.top = _ePos + "px";
+    }
+
+    //atualiza cogumelos (movimento e física simples)
+    updateMushrooms();
+
+    //corrige colisões e interações
+    collisionAdjust();
+
+    mario.style.left = posX + "px";
+    mario.style.top = posY + "px";
+}
+
+/* ---------- SISTEMA DE COGUMELOS (MOVIMENTO AUTOMÁTICO) ---------- */
+function addMushroomElement(imgEl) {
+    imgEl.style.position = "absolute";
+    if (!imgEl.style.left || imgEl.style.left === "0px") {
+        imgEl.style.left = (imgEl.offsetLeft || mario.offsetLeft + 32) + "px";
+    }
+    if (!imgEl.style.top || imgEl.style.top === "0px") {
+        imgEl.style.top = (imgEl.offsetTop || mario.offsetTop - 20) + "px";
+    }
+
+    let mushObj = {
+        el: imgEl,
+        dir: 1,
+        speed: 2.0,
+        v: 0.0,
+        onGround: false
+    };
+
+    if (mario && imgEl.offsetLeft < mario.offsetLeft) mushObj.dir = 1;
+    else mushObj.dir = -1;
+
+    mushrooms.push(mushObj);
+    if (collidables.indexOf(imgEl) === -1) collidables.push(imgEl);
+}
+
+function updateMushrooms() {
+    if (!stage) return;
+    for (let i = 0; i < mushrooms.length; i++) {
+        const m = mushrooms[i];
+        const el = m.el;
+        if (!document.body.contains(el)) {
+            mushrooms.splice(i,1);
+            i--;
+            continue;
+        }
+
+        let curLeft = el.offsetLeft;
+        let curTop = el.offsetTop;
+        let w = el.offsetWidth || 16;
+        let h = el.offsetHeight || 16;
+
+        let targetLeft = curLeft + (m.dir * m.speed);
+
+        for (let j = 0; j < collidables.length; j++) {
+            let obj = collidables[j];
+            if (obj === el) continue;
+            let ox = obj.offsetLeft;
+            let oy = obj.offsetTop;
+            let ow = obj.offsetWidth;
+            let oh = obj.offsetHeight;
+            if ( (curTop + h > oy + 2) && (curTop < oy + oh - 2) ) {
+                if (m.dir === 1) {
+                    if (targetLeft + w > ox && curLeft + w <= ox) {
+                        m.dir = -1;
+                        targetLeft = ox - w;
+                        break;
+                    }
+                } else {
+                    if (targetLeft < ox + ow && curLeft >= ox + ow) {
+                        m.dir = 1;
+                        targetLeft = ox + ow;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (targetLeft < 0) {
+            m.dir = 1;
+            targetLeft = 0;
+        } else if (targetLeft + w > WORLD_SIZE) {
+            m.dir = -1;
+            targetLeft = WORLD_SIZE - w;
+        }
+
+        let onGroundNow = false;
+        for (let j = 0; j < collidables.length; j++) {
+            let obj = collidables[j];
+            if (obj === el) continue;
+            let ox = obj.offsetLeft;
+            let oy = obj.offsetTop;
+            let ow = obj.offsetWidth;
+            let oh = obj.offsetHeight;
+            if ( (curTop + h <= oy + 10) &&
+                 (curTop + h + 5 >= oy) &&
+                 (targetLeft + w > ox) &&
+                 (targetLeft < ox + ow) ) {
+                onGroundNow = true;
+                curTop = oy - h;
+                m.v = 0;
+                break;
+            }
+        }
+
+        if (!onGroundNow) {
+            m.v += 0.5;
+            if (m.v > TERMINAL_V) m.v = TERMINAL_V;
+            curTop += m.v;
+        } else {
+            m.v = 0;
+        }
+
+        if (curTop + h > stage.offsetHeight - 32) {
+            curTop = stage.offsetHeight - 32 - h;
+            m.v = 0;
+            onGroundNow = true;
+        }
+
+        el.style.left = Math.round(targetLeft) + "px";
+        el.style.top = Math.round(curTop) + "px";
+        m.onGround = onGroundNow;
+    }
+}
+
+/* ---------- FUNÇÕES AUXILIARES DO JOGO ---------- */
+function isObtainable(obj){
+    for (let i = 0; i < mushrooms.length; i++){
+        if (mushrooms[i].el === obj){
+            removeFromCollection(mushrooms, mushrooms[i]);
+            removeFromCollection(collidables, obj);
+            try { stage.removeChild(obj); } catch(e){}
+            animateFormChange(mario, mario.className, "mario_big", 8);
+            if (AUDIO.powerup) try{AUDIO.powerup();}catch(e){}
+            return true;
+        }
+    }
+
+    if (coins.indexOf(obj) > -1){
+        removeFromCollection(coins,obj);
+        removeFromCollection(collidables, obj);
+        animatePoints(obj,200);
+        try { stage.removeChild(obj); } catch(e){}
+        takeCoin();
+        return true;
+    }
+    return false;
+}
+
+function playHitAnimation(obj){
+    if (hitables.indexOf(obj) > -1){
+        let currY = obj.offsetTop;
+        obj.style.top = currY-5+"px";
+        setTimeout(function () { obj.style.top = currY + "px"; }, 200 / GAME_SPEED);
+        if (AUDIO.bump) try{AUDIO.bump();}catch(e){}
+    }
+    if (coinboxes.indexOf(obj) > -1){
+        let c = document.createElement("img");
+        stage.appendChild(c);
+        setSprite(c, GRAPHICS.coin);
+        c.style.position = "absolute";
+        c.style.top = obj.offsetTop + "px";
+        c.style.left = obj.offsetLeft + obj.offsetWidth/2 - 8 + "px";
+        obj.style.zIndex = 1000;
+
+        takeCoin();
+
+        animateUp(c, 5,1,function(){ try { stage.removeChild(c); } catch(e){} });
+    }
+    if (mushroomboxes.indexOf(obj) > -1){
+        removeFromCollection(mushroomboxes, obj);
+        let c = document.createElement("img");
+        stage.appendChild(c);
+        setSprite(c, GRAPHICS.mushroom_head);
+        c.style.position = "absolute";
+        c.style.top = obj.offsetTop + "px";
+        c.style.left = obj.offsetLeft + obj.offsetWidth/2 - 8 + "px";
+        obj.style.zIndex = 1000;
+
+        c.onload = function(){
+            try {
+                c.style.left = (obj.offsetLeft + obj.offsetWidth/2 - c.width/2) + "px";
+            } catch(e){}
+            animateUp(c, 3.4,1.0, function(){
+                addMushroomElement(c);
+            });
+        };
+
+        if (c.complete) {
+            try {
+                c.style.left = (obj.offsetLeft + obj.offsetWidth/2 - c.width/2) + "px";
+            } catch(e){}
+            animateUp(c, 3.4,1.0, function(){
+                addMushroomElement(c);
+            });
+        } else {
+            if (AUDIO.mushroom) try{AUDIO.mushroom();}catch(e){}
+            if (collidables.indexOf(c) === -1) collidables.push(c);
+        }
+    }
+}
+
+function animatePoints(obj,pointsValue){
+    let p = document.createElement("div");
+    p.className = "points";
+    stage.appendChild(p);
+    p.innerHTML = pointsValue;
+    p.style.top = obj.offsetTop + "px";
+    p.style.left = obj.offsetLeft + "px";
+    animateUp(p, 4, 1.0, function(){
+        try { stage.removeChild(p); } catch(e){}
+    });
+}
+
+function animateFormChange(obj, originalClassName, newClassName, times){
+    if (times === 0) return;
+    obj.className = times % 2 === 0 ? originalClassName : newClassName;
+    setTimeout(function () { animateFormChange(obj, originalClassName, newClassName, --times); }, 100 / GAME_SPEED);
+}
+
+function animateUp(obj,amount,incY,endCallBack){
+    if (incY >= amount) {
+        if (endCallBack) endCallBack();
+        return;
+    }
+    obj.style.top = obj.offsetTop - incY + "px";
+    setTimeout(function () { animateUp(obj, amount, incY + 0.2, endCallBack); }, 30 / GAME_SPEED);
+}
+
+function animateDown(obj,amount,incY,endCallBack){
+    if (incY >= amount) {
+        if (endCallBack) endCallBack();
+        return;
+    }
+    obj.style.top = obj.offsetTop + incY + "px";
+    setTimeout(function () { animateDown(obj, amount, incY + 1, endCallBack); }, 70 / GAME_SPEED);
+}
+
+function animateHorizontal(obj,incX){
+    obj.style.left = obj.offsetLeft + incX + "px";
+    setTimeout(function () { animateHorizontal(obj, incX); }, 30 / GAME_SPEED);
+}
+
+function takeCoin(){
+    coin_counter.innerHTML = parseInt(coin_counter.innerHTML) + 1;
+    if (AUDIO.coin) try{AUDIO.coin();}catch(e){}
+}
+
+function collisionAdjust() {
+    if (posX < 0) posX = 0;
+    if (posX + mario.offsetWidth > WORLD_SIZE) posX = WORLD_SIZE - mario.offsetWidth;
+
+    bOnSurface = false;
+    collideCount = 0;
+    let isFalling = vertialV > 1.0;
+
+    for (c in collidables){
+        let obj = collidables[c];
+        if (!obj) continue;
+        if (!isCloseToMario(obj)) continue;
+        collideCount++;
+
+        switch (getSideColliding(obj)) {
+            case OBJ_BELOW:
+                if (!isFalling) playHitAnimation(obj);
+                if (isObtainable(obj)) break;
+                if (bOnSurface) break;
+                posY = obj.offsetTop + obj.offsetHeight;
+                if (!isFalling) vertialV = 0.0;
+                bOnSurface = true;
+                break;
+            case OBJ_ABOVE:
+                if (isObtainable(obj)) break;
+                posY = obj.offsetTop-mario.offsetHeight;
+                bOnSurface = true;
+                vertialV = 0.0;
+                if (isWarpPipe(obj)) break; // isWarpPipe will handle victory/warp
+                current_speed = RUN_SPEED;
+                break;
+            case OBJ_LEFT:
+                if (isObtainable(obj)) break;
+                posX = obj.offsetLeft-mario.offsetWidth;
+                if (!bCanJump)
+                    current_speed = 0.8;
+                break;
+            case OBJ_RIGHT:
+                if (isObtainable(obj)) break;
+                posX = obj.offsetLeft+obj.offsetWidth;
+                if (!bCanJump)
+                    current_speed = 0.8;
+                break;
+            default:
+        }
+    }
+}
+
+function isCloseToMario(obj){
+    return Math.abs(obj.offsetLeft - mario.offsetLeft) < 200 && Math.abs(obj.offsetTop - mario.offsetTop) < 200;
+}
+
+function getSideColliding(obj){
+    if (posY + mario.offsetHeight > obj.offsetTop &&
+        posX + mario.offsetWidth / 2 > obj.offsetLeft &&
+        posX + mario.offsetWidth / 2 < obj.offsetLeft + obj.offsetWidth &&
+        posY < obj.offsetTop &&
+        posY + mario.offsetHeight < obj.offsetTop + obj.offsetHeight)
+        return OBJ_ABOVE;
+    if (posY > obj.offsetTop &&
+        posY < obj.offsetTop + obj.offsetHeight &&
+        posX + mario.offsetWidth / 2 > obj.offsetLeft &&
+        posX + mario.offsetWidth / 2 < obj.offsetLeft + obj.offsetWidth)
+        return OBJ_BELOW;
+    if (posX + mario.offsetWidth > obj.offsetLeft &&
+        posY + mario.offsetHeight / 2 < obj.offsetTop + obj.offsetHeight &&
+        posX < obj.offsetLeft &&
+        posY + mario.offsetHeight / 2 > obj.offsetTop)
+        return OBJ_LEFT;
+    if (posX < obj.offsetLeft + obj.offsetWidth &&
+        posX + mario.offsetWidth > obj.offsetLeft + obj.offsetWidth &&
+        posY + mario.offsetHeight / 2 > obj.offsetTop &&
+        posY + mario.offsetHeight / 2 < obj.offsetTop + obj.offsetHeight)
+        return OBJ_RIGHT;
+
+    return 0;
+}
+
+function setSprite(obj, src) {
+    if (!obj) return;
+    try {
+        if (!obj.src || obj.src.indexOf(src) < 0) {
+            obj.src = src;
+        }
+    } catch(e){
+        obj.src = src;
+    }
+}
+
+function hideSprite(obj) {
+    obj.className = obj.className + " hide";
+}
+
+function renderWorld(oncomplete){
+    stage.style.backgroundImage = "url('" + GRAPHICS.clouds + "')";
+    setSprite(stats_pane_coin, GRAPHICS.coin);
+    // the floor of the entire level (SEM BURACOS)
+    let ground_bricks = [];
+    for (let i = 0; i < 24; i++){
+        let gU = dropUnit(null, GRAPHICS.ground_brick, i * 100, stage.offsetHeight - 32);
+        ground_bricks.push(gU);
+        collidables.push(ground_bricks[i]);
+    }
+
+    let p1 = dropUnit(ground_bricks[0], GRAPHICS.ground_pipe);
+    collidables.push(p1);
+
+    dropUnit(ground_bricks[1], GRAPHICS.bush,50);
+    dropUnit(ground_bricks[5], GRAPHICS.bush);
+    dropUnit(ground_bricks[7], GRAPHICS.bush);
+    dropUnit(ground_bricks[10], GRAPHICS.bush);
+    dropUnit(ground_bricks[15], GRAPHICS.bush);
+
+    let cb1 = dropUnit(ground_bricks[14], GRAPHICS.question_block, null, -64);
+    coinboxes.push(cb1);
+    hitables.push(cb1);
+    collidables.push(cb1);
+
+    let b4 = dropUnit(ground_bricks[9], GRAPHICS.ground_pipe);
+    let b5 = dropUnit(ground_bricks[8], GRAPHICS.question_block, -30, -150);
+
+    hitables.push(b5);
+    coinboxes.push(b5);
+
+    let bb1;
+    for (let i = 0; i<3; i++){
+        bb1 = dropUnit(ground_bricks[5], GRAPHICS.block_brick,i*32,-64);
+        hitables.push(bb1);
+        collidables.push(bb1);
+        if (i===1){
+            mushroomboxes.push(bb1);
+        }
+    }
+    for (let i = 0; i<3; i++){
+        bb1 = dropUnit(ground_bricks[7], GRAPHICS.block_brick, i * 32, -64);
+        hitables.push(bb1);
+        collidables.push(bb1);
+    }
+    let b6 = dropUnit(ground_bricks[10], GRAPHICS.moving_block);
+    let b7 = dropUnit(ground_bricks[17], GRAPHICS.moving_block,120);
+    let mu1 = dropUnit(ground_bricks[17], GRAPHICS.moving_block,220,50);
+
+    elevators.push(b6);
+    elevators.push(b7);
+    elevators.push(mu1);
+
+    collidables.push(b6);
+    collidables.push(b7);
+    collidables.push(mu1);
+
+    for (let i = 0; i<3; i++){
+        let c1 = dropUnit(ground_bricks[7], GRAPHICS.coin, i*32,-10);
+        collidables.push(c1);
+        coins.push(c1);
+    }
+    for (let i = 0; i<4; i++){
+        let c1 = dropUnit(ground_bricks[6], GRAPHICS.coin, i*32+5, -100-i*32);
+        collidables.push(c1);
+        coins.push(c1);
+    }
+    for (let i = 0; i<3; i++){
+        let c1 = dropUnit(ground_bricks[10], GRAPHICS.coin, i*32, -232);
+        collidables.push(c1);
+        coins.push(c1);
+    }
+
+    for (let i = 1; i<4; i++){
+        if (i === 3) {
+            bb1 = dropUnit(ground_bricks[15], GRAPHICS.question_block,i*32,-i*32);
+            mushroomboxes.push(bb1);
+        }
+        else bb1 = dropUnit(ground_bricks[15], GRAPHICS.block_brick,i*32,-2*32);
+        hitables.push(bb1);
+        collidables.push(bb1);
+
+        let c1 = dropUnit(b7, GRAPHICS.coin, 60,-i*32-140);
+        collidables.push(c1);
+        coins.push(c1);
+    }
+    //end of level stairs
+    for (let j = 0; j < 9; j++){
+        for (let i = 0; i<11; i++){
+            if (i <= j) continue;
+            let c1 = dropUnit(ground_bricks[20], GRAPHICS.small_brick, i*20, -j*20);
+            collidables.push(c1);
+        }
+    }
+
+    let b8 = dropUnit(ground_bricks[12], GRAPHICS.ground_pipe);
+    collidables.push(b8);
+
+    // last pipe (end)
+    let b9 = dropUnit(ground_bricks[23], GRAPHICS.ground_pipe);
+    warppipes.push(b9);
+    collidables.push(b9);
+
+    collidables.push(b4);
+    collidables.push(b5);
+
+    oncomplete();
+}
+
+function dropUnit(referenceSprite ,graphic_src ,left, bottom){
+    let new_unit = document.createElement("img");
+    stage.appendChild(new_unit);
+    setSprite(new_unit, graphic_src);
+    new_unit.style.position = "absolute";
+    if (referenceSprite !== null) {
+        new_unit.style.top = (referenceSprite.offsetTop - (new_unit.clientHeight || 32) + (bottom||0)) + "px";
+        new_unit.style.left = (referenceSprite.offsetLeft + (left||0)) + "px";
+    } else {
+        new_unit.style.top = (bottom || 0) + "px";
+        new_unit.style.left = (left || 0) + "px";
+    }
+    return new_unit;
+}
+
+function removeFromCollection(arr,obj){
+    let idx = arr.indexOf(obj);
+    if (idx > -1) arr.splice(idx,1);
+}
+
+function onkeyDown(e){
+    let evt = window.event || e;
+    let keyunicode=e.charCode || e.keyCode;
+    if (evt.preventDefault) evt.preventDefault();
+    else evt.returnValue = false;
+    if (keysDown.indexOf(keyunicode) > -1) return;
+
+    keysDown.push(keyunicode);
+    if (AUDIO.overworld) try{AUDIO.overworld();}catch(e){}
+    return false;
+}
+
+function onKeyUp(e){
+    let evt = window.event || e;
+    let keyunicode=e.charCode || e.keyCode;
+    removeFromCollection(keysDown, keyunicode);
+}
+
+function debugUpdate(){
+    if (!debug) return;
+    let str =  "Collision space: " + collideCount + "\n";
+    str += "Collidable: " + collidables.length + "\n";
+    str += "Keys: " + keysDown.join().toString() + "\n";
+    debug.value = str;
+}
+
+function run() {
+    posX = mario.offsetLeft;
+    posY = mario.offsetTop;
+    update_interval = setInterval(update, 1000 / (60 * GAME_SPEED));
+    // inicia timer quando o jogo começa
+    startTimer();
+
+    setInterval(debugUpdate, 100);
+
+    $(this).keydown(onkeyDown);
+    $(this).keyup(onKeyUp);
+}
+
+$(document).ready(function(){
+
+    debug = document.getElementById('debug');
+    stage = document.getElementById('stage');
+    mario = document.getElementById('sprite');
+    coin_counter = document.getElementById('coin_counter');
+    stats_pane_coin = document.getElementById('stats_pane_coin');
+
+    // monta funções de áudio (retornam função que toca)
+    $("audio").each(function() {
+        AUDIO[this.id.replace('audio_', '')] = (function (a) {
+            return function () {
+                try {
+                    if (a.duration > 0 && !a.paused) {
+                        // encadeia coin sounds
+                        if (a.id === "audio_coin") AUDIO.coin2();
+                        else if (a.id === "audio_coin2") AUDIO.coin3();
+                        else if (a.id === "audio_coin3") AUDIO.coin4();
+                    } else {
+                        a.play();
+                    }
+                } catch(e){}
+                return a;
+            };
+        })(this);
+    });
+
+    let _spriteCount = $(".sprite").length;
+    let _spriteLoaded = 0;
+    $(".sprite").each(function (i, s) {
+        let preload = new Image();
+        preload.src = s.value;
+        preload.onload = function () {
+            GRAPHICS[s.id] = this.src;
+            if (++_spriteLoaded === _spriteCount) {
+                // set default sprites for mario (você pode alterar)
+                GRAPHICS.standing_right = GRAPHICS.standing_right || GRAPHICS.standing_right;
+                GRAPHICS.standing_left = GRAPHICS.standing_left || GRAPHICS.standing_left;
+                GRAPHICS.running_left = GRAPHICS.running_left || GRAPHICS.running_left;
+                GRAPHICS.running_right = GRAPHICS.running_right || GRAPHICS.running_right;
+                GRAPHICS.jumping_left = GRAPHICS.jumping_left || GRAPHICS.jumping_left;
+                GRAPHICS.jumping_right = GRAPHICS.jumping_right || GRAPHICS.jumping_right;
+
+                renderWorld(run);
+            }
+        };
+        preload.onerror = function(){ if (++_spriteLoaded === _spriteCount) renderWorld(run); };
+    });
+});
+
+/* ---------- Função utilitária para adicionar mushroom manualmente (teste) ---------- */
+function spawnMushroomAt(x,y) {
+    let c = document.createElement("img");
+    stage.appendChild(c);
+    setSprite(c, GRAPHICS.mushroom_head);
+    c.style.position = "absolute";
+    c.style.left = x + "px";
+    c.style.top = y + "px";
+    c.onload = function(){ addMushroomElement(c); };
+    if (c.complete) addMushroomElement(c);
+}
+
+/* ---------- VITÓRIA / GAME OVER ---------- */
+function clearExistingOverlays() {
+    ['victory_screen','gameover_screen'].forEach(id=>{
+        let ex = document.getElementById(id);
+        if (ex && ex.parentNode) ex.parentNode.removeChild(ex);
+    });
+}
+
+/**
+ * isWarpPipe agora executa a animação de descer o cano e chama showVictoryScreen
+ * quando o cano for o último (b9). Retorna true quando o comportamento foi tratado
+ * (assim collisionAdjust ignora outras ações para esse objeto).
+ */
+function isWarpPipe(obj){
+    if (!obj) return false;
+    // precisa estar no array de warppipes e o jogador pressionar ↓/S (bAttemptingToWarp)
+    if (warppipes.indexOf(obj) > -1 && bAttemptingToWarp){
+        // evita múltiplas ativações
+        bAttemptingToWarp = false;
+
+        // animação + som
+        try { if (AUDIO.pipe) AUDIO.pipe(); } catch(e){}
+
+        // adiciona classe para possível estilo (opcional)
+        try { mario.classList.add('mario_warping'); } catch(e){}
+
+        // anima Mario descendo; quando terminar, se for o último cano, vence.
+        animateDown(mario, 30, 2, function(){
+            // se for o cano final (último no array), vitória; senão recarrega (ou outro comportamento)
+            let lastPipe = (warppipes.length > 0) ? warppipes[warppipes.length - 1] : null;
+            if (obj === lastPipe) {
+                showVictoryScreen();
+            } else {
+                // recarrega para simplificar
+                window.location.reload();
+            }
+        });
+
+        return true;
+    }
+    return false;
+}
+
+function showVictoryScreen() {
+    // stop timers / update
+    try { if (timerInterval) clearInterval(timerInterval); timerInterval = null; } catch(e){}
+    try { if (update_interval) clearInterval(update_interval); update_interval = null; } catch(e){}
+
+    // stop music/sounds
+    try { if (AUDIO.overworld) { let a = AUDIO.overworld(); a.pause(); a.currentTime = 0; } } catch(e){}
+
+    clearExistingOverlays();
+
+    // overlay
+    let overlay = document.createElement("div");
+    overlay.className = "overlay";
+    overlay.id = "victory_screen";
+    overlay.innerHTML = '<div class="box"><div style="font-size:36px">🎉 Você venceu! 🎉</div><div style="margin-top:8px">Parabéns — você entrou no cano final.</div><div style="margin-top:8px">Pressione Enter para reiniciar.</div><button id="btn-restart-win">Jogar novamente</button></div>';
+    stage.appendChild(overlay);
+
+    let btn = document.getElementById('btn-restart-win');
+    if (btn) {
+        btn.onclick = function(){ window.location.reload(); };
+    }
+
+    // reiniciar com Enter
+    function onEnter(e) {
+        if (e.keyCode === 13) {
+            window.location.reload();
+        }
+    }
+    window.addEventListener('keydown', onEnter);
+
+    // remove listener se overlay fechado por botão
+    if (btn) btn.addEventListener('click', function(){ window.removeEventListener('keydown', onEnter); });
+}
+
+function showGameOver(message) {
+    // stop everything
+    try { if (timerInterval) clearInterval(timerInterval); timerInterval = null; } catch(e){}
+    try { if (update_interval) clearInterval(update_interval); update_interval = null; } catch(e){}
+    // play died sound
+    if (AUDIO.died) try{AUDIO.died();}catch(e){}
+    if (AUDIO.overworld) try{AUDIO.overworld().pause();}catch(e){}
+
+    clearExistingOverlays();
+    let overlay = document.createElement("div");
+    overlay.className = "overlay";
+    overlay.id = "gameover_screen";
+    overlay.innerHTML = '<div class="box"><div style="font-size:36px">💀 Game Over</div><div style="margin-top:8px">'+(message||'Você morreu')+'</div><div style="margin-top:8px">Pressione Enter para reiniciar.</div><button id="btn-restart">Reiniciar</button></div>';
+    stage.appendChild(overlay);
+
+    let btn = document.getElementById('btn-restart');
+    if (btn) btn.onclick = function(){ window.location.reload(); };
+
+    function onEnterToRestart(e) {
+        if (e.keyCode === 13) {
+            window.location.reload();
+        }
+    }
+    window.addEventListener('keydown', onEnterToRestart);
+    if (btn) btn.addEventListener('click', function(){ window.removeEventListener('keydown', onEnterToRestart); });
+}
+</script>
+</body>
+</html>
